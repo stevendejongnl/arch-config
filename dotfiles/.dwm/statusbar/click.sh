@@ -10,8 +10,10 @@
 eval "$(xdotool getmouselocation --shell 2>/dev/null)"
 at="--at ${X:-0} ${Y:-0}"
 
-# Stop a VPN. The vpn script needs sudo and a click has no terminal, so this only works while sudo is unlocked.
+# Stop a VPN. The vpn script needs sudo and a click has no terminal, so sudo asks for the password
+# through the askpass program. The vpn script locks sudo again by itself when it was locked before.
 vpn_stop() {
+  export SUDO_ASKPASS=/usr/lib/ssh/x11-ssh-askpass
   out=$(~/.local/bin/vpn "$1" stop 2>&1) || notify-send "vpn $1 stop failed" "$out"
 }
 

@@ -26,14 +26,10 @@ $(tail -n +3 /proc/net/wireless 2>/dev/null)
 WIRELESS
 
 # vpn
-vpn=""
-click=""
 if [ -d /sys/class/net/wg-home ] || [ -d /sys/class/net/wg-home2 ]; then
-    vpn=home
-    click=$CLICK_HOME
-elif ls -d /sys/class/net/tun* >/dev/null 2>&1; then
-    vpn=work
-    click=$CLICK_WORK
+    printf '%s%s %s home %s ' "$CLICK_HOME" "$BADGE" "$LOCK" "$RESET"
 fi
-[ -n "$vpn" ] && printf '%s%s %s %s %s ' "$click" "$BADGE" "$LOCK" "$vpn" "$RESET"
+if ls -d /sys/class/net/tun* >/dev/null 2>&1; then
+    printf '%s%s %s work %s ' "$CLICK_WORK" "$BADGE" "$LOCK" "$RESET"
+fi
 exit 0
