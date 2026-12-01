@@ -69,6 +69,10 @@ button.action.action-warn, button.action.action-warn label {{ color: {YELLOW}; }
 button.action.action-stop {{ border: 1px solid {RED}; }}
 button.action.action-stop, button.action.action-stop label {{ color: {RED}; }}
 .action-stop:hover {{ background: {HOVER}; }}
+scale trough {{ background: {TRACK}; min-height: 6px; border-radius: 3px; border: none; }}
+scale highlight {{ background: {TEXT}; border-radius: 3px; border: none; }}
+scale.mutedscale highlight {{ background: {MUTED}; }}
+scale slider {{ background: {TEXT}; min-width: 14px; min-height: 14px; border-radius: 7px; border: none; margin: -4px; box-shadow: none; }}
 scrolledwindow, viewport {{ background: transparent; }}
 undershoot.top, undershoot.bottom, overshoot.top, overshoot.bottom {{ background: none; background-image: none; }}
 scrollbar slider {{ background: {BORDER}; border-radius: 3px; min-width: 5px; }}

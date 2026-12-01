@@ -52,6 +52,11 @@ get_claude_usage() {
   OUTPUT+="$(select_chip claude "$("$SLSTATUS_DIR"/claude-usage.sh)")"
 }
 
+get_volume() {
+  # 0x1a = statuscmd byte for the Volume tab (clickable, printed by the script)
+  OUTPUT+="$(select_chip volume "$("$SLSTATUS_DIR"/volume.sh)")"
+}
+
 get_network() {
   OUTPUT+="$("$SLSTATUS_DIR"/network.sh)"
 }
@@ -90,6 +95,7 @@ get_package_updates
 
 get_case_dot
 get_claude_usage
+get_volume
 get_network
 get_home_eta
 get_sudo

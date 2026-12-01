@@ -77,6 +77,22 @@ the Case tab of the status bar popup, a colour picker with a hex field.
   laptop has neither, so it shows no dot and no Case tab, and `case_color.py apply` exits at once. On a host with only
   one of the two devices, the missing device is skipped.
 
+## Status bar: volume
+
+A grey chip before the network chip shows the level of the default output (`dotfiles/.dwm/statusbar/volume.sh`). The
+chip turns yellow while the output is muted, and a crossed microphone follows it while the default microphone is muted.
+A click opens the Volume tab of the status bar popup.
+
+![Volume tab of the status bar popup](screenshots/status-bar-volume-tab.png)
+
+- The tab lists the outputs, the microphones and the playing apps, in `dotfiles/.dwm/statusbar/popup/volume_panel.py`.
+  Each has a slider and a mute button. The default output and microphone have a green edge, "Use this one" makes
+  another device the default.
+- A Bluetooth headset (for example AirPods) shows its profile. The button under its name switches between music quality
+  (`a2dp-sink`, no microphone) and calls (`headset-head-unit`, microphone on).
+- Outputs that are not plugged in (for example the headphone jack) are hidden, unless they are the default.
+- The data comes from `pactl -f json`. The chip reads `wpctl` only, because the bar runs it every second.
+
 ## Managing Dotfiles
 
 ### Adding a New Dotfile
