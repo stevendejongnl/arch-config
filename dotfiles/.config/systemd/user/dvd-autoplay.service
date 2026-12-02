@@ -1,0 +1,12 @@
+[Unit]
+Description=Play inserted DVDs in VLC
+After=graphical-session.target
+PartOf=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/dvd-autoplay
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target
