@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Global pre-commit — project-level pre-commit checks
+
+# Run pre-commit if this repo has a config
+if [ -f ".pre-commit-config.yaml" ]; then
+  if command -v pre-commit &>/dev/null; then
+    pre-commit run --hook-stage pre-commit
+    exit $?
+  elif command -v uv &>/dev/null; then
+    uv run pre-commit run --hook-stage pre-commit
+    exit $?
+  fi
+fi
+
+exit 0
