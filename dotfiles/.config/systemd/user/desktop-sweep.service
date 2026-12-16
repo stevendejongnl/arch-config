@@ -1,0 +1,6 @@
+[Unit]
+Description=Remove .desktop entries whose application is gone
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I %h/.local/share/desktop-sweep/desktop_sweep.py
