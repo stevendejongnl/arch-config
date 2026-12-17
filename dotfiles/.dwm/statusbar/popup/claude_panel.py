@@ -38,9 +38,9 @@ class WindowRow(Gtk.Grid):
         self.attach(self.bar, 1, 0, 1, 1)
         self.attach(self.value, 2, 0, 1, 1)
 
-    def update(self, w, fmt_when):
-        self.bar.set(w["pct"] / 100, cd.level_color(w["pct"]))
-        pct = f"<span foreground='{TEXT}' weight='600'>{round(w['pct'])}%</span>"
+    def update(self, w, fmt_when, live=True):
+        self.bar.set(w["pct"] / 100, cd.level_color(w["pct"]) if live else DIM)
+        pct = f"<span foreground='{TEXT if live else DIM}' weight='600'>{round(w['pct'])}%</span>"
         if w["passed"]:
             tail = f" <span foreground='{MUTED}'>· window reset</span>"
         elif w["left"] is not None:
@@ -88,10 +88,12 @@ class Card(Gtk.Box):
 
     def update(self, data):
         w = cd.summarize(data)
-        self.session.update(w["session"], "%H:%M")
-        self.week.update(w["week"], "%a %H:%M")
-        self.plan.set_text((data.get("subscription") or "").title())
         live, color, text = cd.health(data)
+        self.session.update(w["session"], "%H:%M", live)
+        self.week.update(w["week"], "%a %H:%M", live)
+        self.plan.set_text((data.get("subscription") or "").title())
+        if not live:
+            text = text.split("  ·  ")[0]  # old data is greyed out; its age is not useful
         if live:
             text, color = pace_text(w["session"])
             text, color = (text or "Live"), (color if text else GREEN)
@@ -106,9 +108,9 @@ class Card(Gtk.Box):
             frac = used / limit
             tail = f" <span foreground='{RED}'>· blocked{(' · ' + reason) if reason else ''}</span>" if blocked else ""
             self.credit_amount.set_markup(
-                f"<span foreground='{TEXT}' weight='600'>{symbol}{used:.2f}</span>"
+                f"<span foreground='{TEXT if live else DIM}' weight='600'>{symbol}{used:.2f}</span>"
                 f" <span foreground='{MUTED}'>/ {symbol}{limit:g}</span>{tail}")
-            self.credit_bar.set(frac, RED if blocked or frac >= 1 else cd.level_color(frac * 100))
+            self.credit_bar.set(frac, DIM if not live else RED if blocked or frac >= 1 else cd.level_color(frac * 100))
         else:
             self.credit_amount.set_markup(MARKUP.format(c=MUTED, t="off · no extra usage budget"))
             self.credit_bar.set(0, GREEN)

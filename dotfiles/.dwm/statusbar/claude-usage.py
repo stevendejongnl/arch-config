@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Claude usage chip for the dwm status bar: "✦ CS 54% · PH 94%" (work and personal account).
 
-Each number is the worse of the 5 hour and weekly window. The popup with the details is the
+A profile with stale data is greyed out in its own chip. Each number is the worse of the 5 hour and weekly window. The popup with the details is the
 Claude tab of dwm-popup.py. The data is the cache of claude-usage-collect, no network here.
 """
 import sys
@@ -17,22 +17,38 @@ ICON = "\uf0e7"  # Nerd Font bolt, the icon of the Claude tab
 
 
 def bar():
-    parts, worst = [], None
+    live, stale, worst = [], [], None
     for profile, label, _name, _accent in cd.PROFILES:
         data = cd.load(profile)
         if not data:
             continue
         w = cd.summarize(data)
         pct = max(w["session"]["pct"], w["week"]["pct"])
-        parts.append(f"{label} {round(pct)}%")
-        if cd.health(data)[0]:  # the chip colour follows the accounts with live data
+        text = f"{label} {round(pct)}%"
+        if cd.health(data)[0]:
+            live.append(text)
             worst = pct if worst is None else max(worst, pct)
-    if not parts:
+        else:
+            stale.append(text)  # old data is greyed out in its own chip, without an age
+    if not live and not stale:
         return
-    badge = BADGE_GREY
-    if worst is not None:
-        badge = BADGE_RED if worst >= 95 else BADGE_ORANGE if worst >= 80 else BADGE_YELLOW if worst >= 60 else BADGE_GREY
-    sys.stdout.write(f"{CLICK_BYTE}{badge} {ICON} {' \u00b7 '.join(parts)} \x01 ")
+    chips = []
+    if live:
+        chips.append(f"{CLICK_BYTE}{level_badge(worst)} {ICON} {' \u00b7 '.join(live)} \x01 ")
+    if stale:
+        icon = "" if live else f" {ICON}"
+        chips.append(f"{CLICK_BYTE}{BADGE_GREY}{icon} {' \u00b7 '.join(stale)} \x01 ")
+    sys.stdout.write("".join(chips))
+
+
+def level_badge(pct):
+    if pct >= 95:
+        return BADGE_RED
+    if pct >= 80:
+        return BADGE_ORANGE
+    if pct >= 60:
+        return BADGE_YELLOW
+    return BADGE_GREY
 
 
 if __name__ == "__main__":
