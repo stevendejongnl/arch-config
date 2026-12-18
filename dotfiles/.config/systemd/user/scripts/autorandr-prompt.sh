@@ -27,6 +27,17 @@ load_laptop_if_present() {
     autorandr --load laptop
 }
 
+tablet_profile="home-external-single-monitor-left-tablet"
+tablet_script="$HOME/workspace/personal/apps/tabscreen/bin/tabscreen"
+
+# The tablet output only exists while the stream runs, so autorandr cannot detect the tablet
+# profile before that. Offer it by hand when a tablet is attached and its base layout matches.
+tablet_is_offered() {
+    [[ -x "$tablet_script" ]] || return 1
+    adb devices 2>/dev/null | grep -q 'device$' || return 1
+    printf '%s\n' "${external[@]}" | grep -qx 'home-external-single-monitor-left'
+}
+
 mapfile -t detected < <(autorandr --detected)
 current=$(autorandr --current | head -1)
 
@@ -65,6 +76,10 @@ if [[ "$force" -eq 0 ]]; then
     done
 fi
 
+if tablet_is_offered && ! printf '%s\n' "${external[@]}" | grep -qx "$tablet_profile"; then
+    external+=("$tablet_profile")
+fi
+
 # Force laptop-only immediately so nothing shows dual/extended while we ask.
 load_laptop_if_present
 
@@ -73,6 +88,8 @@ choice=$(printf '%s\n' "${external[@]}" "Laptop only (deny)" \
 
 if [[ -z "$choice" || "$choice" == "Laptop only (deny)" ]]; then
     load_laptop_if_present
+elif [[ "$choice" == "$tablet_profile" ]] && ! printf '%s\n' "${detected[@]}" | grep -qx "$tablet_profile"; then
+    "$tablet_script" up
 else
     autorandr --load "$choice"
 fi
