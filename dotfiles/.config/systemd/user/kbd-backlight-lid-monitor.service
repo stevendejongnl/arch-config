@@ -1,4 +1,5 @@
 [Unit]
+ConditionPathExists=/sys/class/leds/tpacpi::kbd_backlight
 Description=Monitor lid state and restore keyboard backlight
 After=graphical-session.target
 

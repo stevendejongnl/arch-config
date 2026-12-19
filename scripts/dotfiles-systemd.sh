@@ -29,10 +29,13 @@ ESSENTIAL_SERVICES=(
     # wallpaper.service intentionally omitted — it has no [Install] block;
     # it's started once below and again at login by .dwm/autostart.sh.
     "1password.service"
-    "kbd-backlight-restore.service"
-    "kbd-backlight-lid-monitor.service"
     "autorandr-lid-watch.service"
 )
+
+# Keyboard backlight services: only on machines with the ThinkPad device.
+if [ -e /sys/class/leds/tpacpi::kbd_backlight ]; then
+    ESSENTIAL_SERVICES+=("kbd-backlight-restore.service" "kbd-backlight-lid-monitor.service")
+fi
 
 # Enable and start essential services
 for service in "${ESSENTIAL_SERVICES[@]}"; do
