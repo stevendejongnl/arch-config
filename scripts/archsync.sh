@@ -177,8 +177,8 @@ cmd_sync() {
   local state; state=$(_branch_state)
   case "$state" in
     behind\ *|diverged\ *)
-      printf '%s%s - resolve first (archsync pull), then re-run%s\n' "$c_yellow" "$state" "$c_reset"
-      return 1 ;;
+      printf '%s%s - pulling first%s\n' "$c_yellow" "$state" "$c_reset"
+      _pull || return 1 ;;
   esac
   if _is_dirty; then
     local msg="${1:-sync $(_hostname) $(date '+%Y-%m-%d %H:%M')}"
@@ -256,16 +256,24 @@ selftest() {
     _bad "sync: state='$(_branch_state)' dirty=$(_is_dirty && echo y || echo n)"
   fi
 
-  # 6c. sync refuses when behind
+  # 6c. sync pulls automatically when behind, then commits and pushes
   git -C "$tmp/a" pull -q --ff-only origin main
   git -C "$tmp/a" -c user.email=t@t -c user.name=t commit -q --allow-empty -m remote3
   git -C "$tmp/a" push -q origin main
-  _do_fetch >/dev/null
   echo x >> "$tmp/b/newfile"
-  cmd_sync >/dev/null 2>&1 && _bad "sync should refuse when behind" || _ok "sync refuses when behind"
+  if cmd_sync >/dev/null 2>&1 && [[ "$(_branch_state)" == uptodate ]] && ! _is_dirty; then
+    _ok "sync auto-pulls when behind"
+  else
+    _bad "sync behind: state='$(_branch_state)'"
+  fi
   # 6d. pull works on a dirty tree when edits do not overlap the incoming files
+  git -C "$tmp/a" pull -q --ff-only origin main
+  git -C "$tmp/a" -c user.email=t@t -c user.name=t commit -q --allow-empty -m remote5
+  git -C "$tmp/a" push -q origin main
+  _do_fetch >/dev/null
+  echo y >> "$tmp/b/newfile"
   _pull >/dev/null 2>&1
-  if [[ "$(_branch_state)" == uptodate ]] && grep -q x "$tmp/b/newfile"; then
+  if [[ "$(_branch_state)" == uptodate ]] && grep -q y "$tmp/b/newfile"; then
     _ok "pull ff on dirty tree keeps local edits"
   else
     _bad "dirty pull: state='$(_branch_state)'"
@@ -306,7 +314,7 @@ commands:
   pull              fetch + fast-forward pull now
   push              fetch + push local commits now
   sync [msg]        stage all + commit + push in one go
-                    (refuses if the branch is behind / diverged)
+                    (pulls first if the branch is behind / diverged)
   --selftest        run the built-in tests
 
 env:
