@@ -21,3 +21,6 @@ watch-screenshots &
 
 # Start statusbar updater loop. autostart runs again on every dwm restart, so the lock keeps it to one loop.
 nohup flock -n "$XDG_RUNTIME_DIR/dwm-statusbar.lock" bash -c 'while true; do xsetroot -name "$($HOME/.dwm/statusbar/statusbar.sh)"; sleep 1; done' > /tmp/statusbar.log 2>&1 &
+
+# Wifi health probe for the wifi chip in the status bar (see network.sh). The lock keeps it to one copy.
+nohup flock -n "$XDG_RUNTIME_DIR/wifi-probe.lock" "$HOME/.dwm/statusbar/wifi-probe.sh" > /tmp/wifi-probe.log 2>&1 &

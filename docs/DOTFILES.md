@@ -77,6 +77,27 @@ the Case tab of the status bar popup, a colour picker with a hex field.
   laptop has neither, so it shows no dot and no Case tab, and `case_color.py apply` exits at once. On a host with only
   one of the two devices, the missing device is skipped.
 
+## Status bar: wifi health
+
+The wifi chip (`dotfiles/.dwm/statusbar/network.sh`) shows the signal strength. It also shows when the link is slow or
+losing packets. `dotfiles/.dwm/statusbar/wifi-probe.sh` pings the default gateway once a second in the background and
+keeps the last 10 results. The chip reads the result from `$XDG_RUNTIME_DIR/wifi-health`, because the status bar runs
+every second and must not ping itself. The gateway is the first hop, so the chip shows the wifi link and not the internet.
+
+![Yellow wifi chip with packet loss](screenshots/status-bar-wifi-health.png)
+
+| Chip | Meaning |
+|------|---------|
+| Grey, `95%` | Loss under 10% and average round trip under 60 ms |
+| Yellow, `95% 90ms` or `95% 20% lost` | Loss from 10%, or average round trip from 60 ms |
+| Red | Loss from 30%, or average round trip from 200 ms |
+
+- The thresholds are variables at the top of `wifi-probe.sh`.
+- The text after the percentage shows the packet loss when there is loss, and the average round trip time when there is none.
+- `autostart.sh` starts the probe once, with a lock. When the result file is older than 10 seconds, the chip ignores it.
+- A gateway that sometimes answers in 1 ms and sometimes in 100 ms gives a good average and a bad feel. The chip turns
+  yellow on that average, so a short spike can pass. Look at `ping` to the gateway to see single spikes.
+
 ## Status bar: volume
 
 A grey chip before the network chip shows the level of the default output (`dotfiles/.dwm/statusbar/volume.sh`). The
