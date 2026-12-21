@@ -31,4 +31,4 @@ conflicts: []
 pre_install_hook: "scripts/dwm.sh"
 
 # Script to run after installing packages (optional)
-post_install_hook: ""
+post_install_hook: "scripts/autorandr.sh"

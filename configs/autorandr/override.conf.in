@@ -1,0 +1,14 @@
+[Unit]
+# Skip (not fail) when X is not up yet: drm hotplug events can fire during boot
+# before Xorg starts. ~/.dwm/autostart.sh runs autorandr-prompt.sh once X is up.
+ConditionPathExists=/tmp/.X11-unix/X0
+After=graphical-session.target display-manager.service
+StartLimitIntervalSec=10
+StartLimitBurst=3
+
+[Service]
+User=@USER@
+Environment=DISPLAY=:0
+Environment=XAUTHORITY=@HOME@/.Xauthority
+ExecStart=
+ExecStart=@HOME@/.config/systemd/user/scripts/autorandr-prompt.sh
