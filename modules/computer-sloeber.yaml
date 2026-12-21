@@ -231,3 +231,5 @@ packages:
   - xorg-xmodmap
   - xorg-xpr
   - xorg-xcursorgen
+
+post_install_hook: "scripts/wg-home-config-puller.sh"

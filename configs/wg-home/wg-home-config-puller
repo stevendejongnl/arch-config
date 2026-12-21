@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# Pulls the laptop's wg-home / wg-home2 client configs from Seafile
+# (Steven/wireguard/wg-{pve1,pve2}-laptop.conf) and applies them locally if
+# they've changed (i.e. the server-side Endpoint got rewritten after a public
+# IP change). Restarts whichever tunnel is currently active so the new
+# Endpoint takes effect immediately; the other one is just refreshed on disk.
+
+set -euo pipefail
+
+SEAFILE_HOST="192.168.1.120"
+SEAFILE_PORT="8000"
+SEAFILE_BASE_URL="http://${SEAFILE_HOST}:${SEAFILE_PORT}/seafdav/Steven/wireguard"
+DEST_DIR="/etc/wireguard"
+CRED_FILE="${CREDENTIALS_DIRECTORY}/seafile-webdav"
+
+log() { echo "$(date '+%Y-%m-%d %H:%M:%S') [wg-config-puller] $*" | systemd-cat -t wg-home-config-puller -p info; }
+
+if [ ! -r "$CRED_FILE" ]; then
+    log "ERROR: credential file $CRED_FILE missing or unreadable"
+    exit 1
+fi
+SEAFILE_CRED=$(cat "$CRED_FILE")
+
+# The server is only reachable on the home network or through the tunnel.
+# Away from home (for example at work) skip quietly: that is not an error.
+if ! timeout 3 bash -c "exec 3<>/dev/tcp/${SEAFILE_HOST}/${SEAFILE_PORT}" 2>/dev/null; then
+    log "home Seafile ${SEAFILE_HOST} not reachable, skipping"
+    exit 0
+fi
+
+fetch_and_compare() {
+    local remote_name="$1"
+    local local_name="$2"
+    local tmp
+    tmp=$(mktemp)
+    if ! curl -sf -u "$SEAFILE_CRED" "${SEAFILE_BASE_URL}/${remote_name}" -o "$tmp"; then
+        log "WARN: failed to fetch ${remote_name} from Seafile"
+        rm -f "$tmp"
+        return 1
+    fi
+
+    if test -f "${DEST_DIR}/${local_name}" && cmp -s "$tmp" "${DEST_DIR}/${local_name}"; then
+        rm -f "$tmp"
+        return 1
+    fi
+
+    if ! install -m 600 "$tmp" "${DEST_DIR}/${local_name}"; then
+        log "ERROR: failed to write ${local_name}"
+        rm -f "$tmp"
+        return 1
+    fi
+    rm -f "$tmp"
+    log "${local_name} updated from Seafile"
+    return 0
+}
+
+changed_home=false
+changed_home2=false
+
+fetch_and_compare "wg-pve1-laptop.conf" "wg-home.conf" && changed_home=true
+fetch_and_compare "wg-pve2-laptop.conf" "wg-home2.conf" && changed_home2=true
+
+if [ "$changed_home" = false ] && [ "$changed_home2" = false ]; then
+    exit 0
+fi
+
+# Restart whichever tunnel is currently active so the new Endpoint takes effect.
+ACTIVE_FILE="/run/wg-home-watchdog-active"
+ACTIVE=$(cat "$ACTIVE_FILE" 2>/dev/null || echo "")
+
+if [ "$ACTIVE" = "wg-home" ] && [ "$changed_home" = true ]; then
+    log "Restarting active tunnel wg-home to pick up new config"
+    systemctl restart wg-quick@wg-home.service
+elif [ "$ACTIVE" = "wg-home2" ] && [ "$changed_home2" = true ]; then
+    log "Restarting active tunnel wg-home2 to pick up new config"
+    systemctl restart wg-quick@wg-home2.service
+fi
