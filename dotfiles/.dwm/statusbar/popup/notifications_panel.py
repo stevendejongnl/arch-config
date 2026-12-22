@@ -204,6 +204,9 @@ class NotificationsPanel(Gtk.Box):
         if body:
             lb = label(esc(body), "body", markup=True)
             lb.set_line_wrap(True)
+            # a word longer than the line (a rule of dashes, a URL) breaks too, or it widens the list
+            # past the window and pushes the copy and dismiss buttons out of view
+            lb.set_line_wrap_mode(Pango.WrapMode.WORD_CHAR)
             lb.set_lines(3)
             lb.set_ellipsize(Pango.EllipsizeMode.END)
             lb.set_max_width_chars(56)
