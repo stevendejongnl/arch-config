@@ -37,6 +37,11 @@ if [ -e /sys/class/leds/tpacpi::kbd_backlight ]; then
     ESSENTIAL_SERVICES+=("kbd-backlight-restore.service" "kbd-backlight-lid-monitor.service")
 fi
 
+# Chromium extension updates: only where a Chromium profile exists.
+if [ -d "$HOME/.config/chromium" ]; then
+    ESSENTIAL_SERVICES+=("chromium-extension-updates.timer")
+fi
+
 # Enable and start essential services
 for service in "${ESSENTIAL_SERVICES[@]}"; do
     if [ -f "$SYSTEMD_USER_DIR/$service" ]; then
