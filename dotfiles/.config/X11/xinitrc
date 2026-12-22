@@ -5,10 +5,14 @@ export _JAVA_AWT_WM_NONREPARENTING=1
 dbus-update-activation-environment --systemd DBUS_SESSION_BUS_ADDRESS DISPLAY XAUTHORITY
 
 systemctl --user import-environment DISPLAY XAUTHORITY DBUS_SESSION_BUS_ADDRESS
+# Start the compositor before the session apps. Apps that open windows before picom runs
+# lose their render pictures when it starts (RenderBadPicture) and crash.
+pgrep -x picom > /dev/null || picom &
+for i in $(seq 50); do pgrep -x picom > /dev/null && break; sleep 0.1; done
+sleep 1
 systemctl --user start xsession.service
 
 pgrep -x numlockx > /dev/null || numlockx &
-pgrep -x picom > /dev/null || picom &
 # dunst provides org.freedesktop.Notifications; D-Bus lazy-activation races
 # DISPLAY readiness at login and silently fails, so start it directly here.
 pgrep -x dunst > /dev/null || dunst &

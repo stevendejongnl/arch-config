@@ -5,4 +5,5 @@ Description=Notify autostart failure for %i
 Type=oneshot
 Environment=DISPLAY=:0
 Environment=XAUTHORITY=%h/.Xauthority
-ExecStart=notify-send -u critical -i dialog-error "Autostart failed" "%i failed to start — check: journalctl --user -u %i"
+# Units restart by themselves after a screen change. Wait, and only warn when the unit is still down.
+ExecStart=/bin/sh -c "sleep 20; systemctl --user is-active --quiet %i || notify-send -u critical -i dialog-error \"Autostart failed\" \"%i failed to start - check: journalctl --user -u %i\""
