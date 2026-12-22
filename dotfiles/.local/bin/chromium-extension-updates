@@ -1,0 +1,301 @@
+#!/usr/bin/env python3
+"""Find Chromium extensions that have a newer version in the Chrome Web Store.
+
+  chromium-extension-updates check            list pending updates, notify when the list changed
+  chromium-extension-updates run             check, then stage every pending update (the timer runs this)
+  chromium-extension-updates stage <id> ...   download the new version and stage it for the next
+                                              Chromium start (External Extensions folder)
+
+The check only reads the profiles and asks the Chrome Web Store update endpoint, the same
+request the Chromium Web Store extension makes. It does not touch the browser.
+"""
+import argparse
+import json
+import re
+import subprocess
+import sys
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ElementTree
+from pathlib import Path
+
+USER_DATA_DIR = Path.home() / ".config" / "chromium"
+STATE_DIR = Path.home() / ".local" / "state" / "chromium-extension-updates"
+CRX_DIR = Path.home() / ".local" / "share" / "chromium-extension-updates" / "crx"
+UPDATE_ENDPOINT = "https://clients2.google.com/service/update2/crx"
+STORE_UPDATE_URL = re.compile(r"^https://(clients2\.google\.com|edge\.microsoft\.com)/")
+MAXIMUM_IDS_PER_REQUEST = 100
+
+
+def read_chrome_version(user_data_dir):
+    return (user_data_dir / "Last Version").read_text().strip()
+
+
+def list_profile_directories(user_data_dir):
+    names = ["Default"] + sorted(path.name for path in user_data_dir.glob("Profile *"))
+    return [user_data_dir / name for name in names if (user_data_dir / name / "Extensions").is_dir()]
+
+
+def version_key(version):
+    return tuple(int(part) for part in re.findall(r"\d+", version))
+
+
+def newest_version_directory(extension_directory):
+    directories = [path for path in extension_directory.iterdir() if (path / "manifest.json").is_file()]
+    if not directories:
+        return None
+    return max(directories, key=lambda path: version_key(path.name.split("_")[0]))
+
+
+def read_json(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def resolve_name(manifest, version_directory):
+    name = manifest.get("name", "")
+    match = re.fullmatch(r"__MSG_(.+)__", name)
+    if not match:
+        return name
+    locale = manifest.get("default_locale", "en")
+    messages_path = version_directory / "_locales" / locale / "messages.json"
+    if not messages_path.is_file():
+        return name
+    messages = {key.lower(): value for key, value in read_json(messages_path).items()}
+    return messages.get(match.group(1).lower(), {}).get("message", name)
+
+
+def is_store_extension(manifest):
+    update_url = manifest.get("update_url", "")
+    return bool(STORE_UPDATE_URL.match(update_url))
+
+
+def read_installed_extension(profile_directory, extension_directory):
+    version_directory = newest_version_directory(extension_directory)
+    if version_directory is None:
+        return None
+    manifest = read_json(version_directory / "manifest.json")
+    if not is_store_extension(manifest):
+        return None
+    return {
+        "id": extension_directory.name,
+        "name": resolve_name(manifest, version_directory),
+        "version": manifest["version"],
+        "profile": profile_directory.name,
+    }
+
+
+def list_installed_extensions(user_data_dir):
+    installed = []
+    for profile_directory in list_profile_directories(user_data_dir):
+        for extension_directory in sorted((profile_directory / "Extensions").iterdir()):
+            extension = read_installed_extension(profile_directory, extension_directory)
+            if extension:
+                installed.append(extension)
+    return installed
+
+
+def lowest_version_per_id(installed):
+    lowest = {}
+    for extension in installed:
+        current = lowest.get(extension["id"])
+        if current is None or version_key(extension["version"]) < version_key(current):
+            lowest[extension["id"]] = extension["version"]
+    return lowest
+
+
+def build_update_url(chrome_version, versions_by_id):
+    query = "&".join(
+        "x=" + urllib.parse.quote(f"id={extension_id}&v={version}&uc", safe="")
+        for extension_id, version in sorted(versions_by_id.items())
+    )
+    base = f"{UPDATE_ENDPOINT}?response=updatecheck&acceptformat=crx3&prodversion={chrome_version}"
+    return f"{base}&{query}"
+
+
+def split_in_batches(versions_by_id, size):
+    items = sorted(versions_by_id.items())
+    return [dict(items[start : start + size]) for start in range(0, len(items), size)]
+
+
+def parse_update_response(xml_text):
+    latest = {}
+    for element in ElementTree.fromstring(xml_text).iter():
+        if not element.tag.endswith("}app") and element.tag != "app":
+            continue
+        check = next((child for child in element if child.tag.endswith("updatecheck")), None)
+        if check is None or check.get("status") != "ok":
+            continue
+        latest[element.get("appid")] = {"version": check.get("version"), "codebase": check.get("codebase")}
+    return latest
+
+
+def find_pending(installed, latest):
+    pending = []
+    for extension in installed:
+        newest = latest.get(extension["id"])
+        if newest and version_key(newest["version"]) > version_key(extension["version"]):
+            pending.append({**extension, "latest": newest["version"], "codebase": newest["codebase"]})
+    return pending
+
+
+def fetch_text(url):
+    request = urllib.request.Request(url, headers={"User-Agent": "chromium-extension-updates"})
+    with urllib.request.urlopen(request, timeout=30) as response:
+        return response.read().decode("utf-8")
+
+
+def fetch_latest_versions(chrome_version, versions_by_id, fetch=fetch_text):
+    latest = {}
+    for batch in split_in_batches(versions_by_id, MAXIMUM_IDS_PER_REQUEST):
+        latest.update(parse_update_response(fetch(build_update_url(chrome_version, batch))))
+    return latest
+
+
+def collect_pending(user_data_dir, fetch=fetch_text):
+    installed = list_installed_extensions(user_data_dir)
+    chrome_version = read_chrome_version(user_data_dir)
+    latest = fetch_latest_versions(chrome_version, lowest_version_per_id(installed), fetch)
+    return installed, find_pending(installed, latest)
+
+
+def pending_signature(pending):
+    return sorted(f"{item['id']}@{item['latest']}" for item in pending)
+
+
+def read_previous_signature(state_directory):
+    path = state_directory / "pending.json"
+    if not path.is_file():
+        return []
+    return pending_signature(read_json(path)["pending"])
+
+
+def write_state(state_directory, installed, pending):
+    state_directory.mkdir(parents=True, exist_ok=True)
+    state = {"checked_extensions": len(installed), "pending": pending}
+    (state_directory / "pending.json").write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+
+
+def format_pending_line(item):
+    return f"{item['name']} ({item['profile']}): {item['version']} -> {item['latest']}  [{item['id']}]"
+
+
+def notify(pending):
+    names = ", ".join(sorted({item["name"] for item in pending}))
+    subprocess.run(
+        ["notify-send", "-a", "chromium-extension-updates", f"{len(pending)} Chromium extension update(s)", names],
+        check=False,
+    )
+
+
+def read_staged(state_directory):
+    path = state_directory / "staged.json"
+    return read_json(path) if path.is_file() else {}
+
+
+def write_staged(state_directory, staged):
+    state_directory.mkdir(parents=True, exist_ok=True)
+    (state_directory / "staged.json").write_text(json.dumps(staged, indent=2) + "\n", encoding="utf-8")
+
+
+def find_completed(installed, staged):
+    """Staged updates whose version is now installed in every profile that has the extension."""
+    completed = {}
+    for extension_id, entry in staged.items():
+        versions = [item["version"] for item in installed if item["id"] == extension_id]
+        if versions and all(version_key(version) >= version_key(entry["version"]) for version in versions):
+            completed[extension_id] = entry
+    return completed
+
+
+def notify_done(completed):
+    lines = ", ".join(f"{entry['name']} {entry['version']}" for entry in completed.values())
+    subprocess.run(
+        ["notify-send", "-a", "chromium-extension-updates", f"{len(completed)} Chromium extension(s) updated", lines],
+        check=False,
+    )
+
+
+def report_completed(installed, state_directory, done_notifier):
+    staged = read_staged(state_directory)
+    completed = find_completed(installed, staged)
+    if not completed:
+        return
+    for extension_id in completed:
+        del staged[extension_id]
+    write_staged(state_directory, staged)
+    done_notifier(completed)
+
+
+def run_check(user_data_dir, state_directory, fetch=fetch_text, notifier=notify, done_notifier=notify_done):
+    installed, pending = collect_pending(user_data_dir, fetch)
+    report_completed(installed, state_directory, done_notifier)
+    previous = read_previous_signature(state_directory)
+    write_state(state_directory, installed, pending)
+    for item in pending:
+        print(format_pending_line(item))
+    print(f"{len(installed)} store extensions checked, {len(pending)} with an update")
+    if pending and pending_signature(pending) != previous:
+        notifier(pending)
+    return pending
+
+
+def download_crx(codebase, destination):
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    request = urllib.request.Request(codebase, headers={"User-Agent": "chromium-extension-updates"})
+    with urllib.request.urlopen(request, timeout=120) as response:
+        destination.write_bytes(response.read())
+
+
+def write_external_extension(user_data_dir, extension_id, crx_path, version):
+    folder = user_data_dir / "External Extensions"
+    folder.mkdir(exist_ok=True)
+    description = {"external_crx": str(crx_path), "external_version": version}
+    (folder / f"{extension_id}.json").write_text(json.dumps(description, indent=2) + "\n", encoding="utf-8")
+
+
+def run_stage(user_data_dir, state_directory, extension_ids, fetch=fetch_text, download=download_crx):
+    installed, pending = collect_pending(user_data_dir, fetch)
+    by_id = {item["id"]: item for item in pending}
+    staged = read_staged(state_directory)
+    for extension_id in extension_ids:
+        item = by_id.get(extension_id)
+        if item is None:
+            print(f"{extension_id}: no pending update", file=sys.stderr)
+            continue
+        crx_path = CRX_DIR / f"{extension_id}-{item['latest']}.crx"
+        download(item["codebase"], crx_path)
+        write_external_extension(user_data_dir, extension_id, crx_path, item["latest"])
+        staged[extension_id] = {"name": item["name"], "version": item["latest"]}
+        write_staged(state_directory, staged)
+        print(f"{item['name']}: staged {item['latest']}, applies after the next Chromium start")
+
+
+def run_all(user_data_dir, state_directory, fetch=fetch_text, notifier=notify, download=download_crx):
+    pending = run_check(user_data_dir, state_directory, fetch, notifier)
+    extension_ids = sorted({item["id"] for item in pending})
+    if extension_ids:
+        run_stage(user_data_dir, state_directory, extension_ids, fetch, download)
+
+
+def parse_arguments(arguments):
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("check")
+    commands.add_parser("run")
+    stage = commands.add_parser("stage")
+    stage.add_argument("extension_ids", nargs="+")
+    return parser.parse_args(arguments)
+
+
+def main(arguments):
+    parsed = parse_arguments(arguments)
+    if parsed.command == "check":
+        run_check(USER_DATA_DIR, STATE_DIR)
+    elif parsed.command == "run":
+        run_all(USER_DATA_DIR, STATE_DIR)
+    else:
+        run_stage(USER_DATA_DIR, STATE_DIR, parsed.extension_ids)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

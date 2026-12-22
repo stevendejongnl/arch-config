@@ -138,6 +138,12 @@ cat modules/computer-sloeber.yaml
 - `scripts/chromium-web-store.sh` - Installs the managed policy for the Chromium Web Store extension
   - Copies `configs/chromium-web-store/chromium-web-store.json` to `/etc/chromium/policies/managed/`
   - Sets automatic updates on and a 60 minute check interval, for all profiles
+- `dotfiles/.local/bin/chromium-extension-updates` - Keeps Chromium store extensions current
+  - The Chromium Web Store extension only checks and shows a badge; it never installs by itself
+  - `chromium-extension-updates.timer` (user, hourly) runs `run`: asks the Chrome Web Store for newer versions,
+    downloads the CRX and stages it in `~/.config/chromium/External Extensions/`
+  - Chromium installs staged updates at its next full start; `check` then sends a "updated" notification
+  - Tests: `python3 -m pytest dotfiles/.local/bin/test_chromium_extension_updates.py`
 - `scripts/secrets-decrypt.sh` - Unlocks and deploys secrets
   - Decrypts git-crypt encrypted files using GPG key
   - Deploys SSH keys and credentials to home directory

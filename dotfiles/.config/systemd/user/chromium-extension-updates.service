@@ -1,0 +1,6 @@
+[Unit]
+Description=Stage pending Chromium extension updates for the next browser start
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/bin/chromium-extension-updates run

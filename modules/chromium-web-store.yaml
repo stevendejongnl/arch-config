@@ -2,6 +2,8 @@
 # installs and updates Chrome Web Store extensions in ungoogled-chromium.
 # The policy turns on automatic updates and checks every hour (60 minutes)
 # in every profile. The extension takes an interval, not clock times.
+# The extension only shows a badge count; installing is done by the
+# chromium-extension-updates user timer (dotfiles).
 
 description: Chromium Web Store extension update policy
 
