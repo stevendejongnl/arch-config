@@ -1,0 +1,10 @@
+{
+  "3rdparty": {
+    "extensions": {
+      "ocaahdebbfolfmndjeplogmgcagdmblk": {
+        "auto_update": true,
+        "update_period_in_minutes": 60
+      }
+    }
+  }
+}

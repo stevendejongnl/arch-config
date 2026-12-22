@@ -16,6 +16,7 @@ enabled_modules:
   - dark-mode
   - power-management
   - mirrors               # reflector weekly mirrorlist refresh
+  - chromium-web-store    # managed policy: extension auto-update every hour
   - computer-sloeber
   - dotfiles              # Deploy dotfiles with stow symlinks
   - secrets               # Unlock and deploy encrypted secrets

@@ -135,6 +135,9 @@ cat modules/computer-sloeber.yaml
 - `scripts/dotfiles-systemd.sh` - Enables systemd user services
   - Enables essential services (darkman, 1password, wallpaper)
   - Reloads systemd user daemon
+- `scripts/chromium-web-store.sh` - Installs the managed policy for the Chromium Web Store extension
+  - Copies `configs/chromium-web-store/chromium-web-store.json` to `/etc/chromium/policies/managed/`
+  - Sets automatic updates on and a 60 minute check interval, for all profiles
 - `scripts/secrets-decrypt.sh` - Unlocks and deploys secrets
   - Decrypts git-crypt encrypted files using GPG key
   - Deploys SSH keys and credentials to home directory

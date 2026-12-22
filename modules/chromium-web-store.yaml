@@ -1,0 +1,12 @@
+# Managed policy for the Chromium Web Store extension (NeverDecaf), which
+# installs and updates Chrome Web Store extensions in ungoogled-chromium.
+# The policy turns on automatic updates and checks every hour (60 minutes)
+# in every profile. The extension takes an interval, not clock times.
+
+description: Chromium Web Store extension update policy
+
+packages: []
+
+conflicts: []
+
+post_install_hook: "scripts/chromium-web-store.sh"
