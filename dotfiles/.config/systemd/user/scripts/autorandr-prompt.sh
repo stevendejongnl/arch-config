@@ -38,8 +38,43 @@ tablet_is_offered() {
     printf '%s\n' "${external[@]}" | grep -qx 'home-external-single-monitor-left'
 }
 
+# The eDP-1 panel has two 1920x1080 modes that both show as 60.00 Hz, and the saved profiles
+# must not carry a `rate` line for it (that line selects the mode the panel cannot show).
+# `autorandr --current` compares rates, so it finds no match for those profiles. Compare the
+# live layout with the detected profiles again, ignoring `rate` lines.
+profile_matching_layout_ignoring_rate() {
+    python3 - "$@" <<'PY'
+import subprocess
+import sys
+from pathlib import Path
+
+
+def layout(text):
+    blocks, current = {}, None
+    for raw in text.splitlines():
+        line = raw.strip()
+        if line.startswith("output "):
+            current = line
+            blocks[current] = set()
+        elif line and current and not line.startswith("rate "):
+            blocks[current].add(line)
+    return blocks
+
+
+live = layout(subprocess.run(["autorandr", "--config"], capture_output=True, text=True).stdout)
+for name in sys.argv[1:]:
+    path = Path.home() / ".config/autorandr" / name / "config"
+    if path.exists() and layout(path.read_text()) == live:
+        print(name)
+        break
+PY
+}
+
 mapfile -t detected < <(autorandr --detected)
 current=$(autorandr --current | head -1)
+if [[ -z "$current" ]]; then
+    current=$(profile_matching_layout_ignoring_rate "${detected[@]}")
+fi
 
 external=()
 for p in "${detected[@]}"; do
