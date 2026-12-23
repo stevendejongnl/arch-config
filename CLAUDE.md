@@ -139,6 +139,10 @@ cat modules/computer-sloeber.yaml
   - Runs the official installer (`releases.herdr.dev/app/install.sh`) when `~/.local/bin/herdr-app` is missing; Herdr updates itself after that
   - Clones `stevendejongnl/herdr-config` into `~/.config/herdr-app`, or pulls it when it is a git repo already
   - Links `~/.local/bin/secret-run` to the repo's `secrets/secret-run`
+- `scripts/archsync.sh` (`archsync`) - Keeps arch-config and herdr-config in sync across machines
+  - `.zshrc` runs `archsync check` at shell start: a throttled fetch, then a report and a pull/push prompt per repo
+  - `pull`, `push`, `sync [msg]` and `status` act on each repo; a repo that is not cloned on the machine is skipped
+  - Herdr state outside git (layout clicks in `layouts/.state/`, `shared.json`) does not sync
 - `scripts/chromium-web-store.sh` - Installs the managed policy for the Chromium Web Store extension
   - Copies `configs/chromium-web-store/chromium-web-store.json` to `/etc/chromium/policies/managed/`
   - Sets automatic updates on and a 60 minute check interval, for all profiles
