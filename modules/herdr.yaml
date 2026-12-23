@@ -1,0 +1,18 @@
+description: Herdr desktop app and herdr-core (hc), with the herdr-config repo
+
+# Herdr itself is not a package: scripts/herdr.sh runs the official per-user
+# installer (~/.local/share/herdr-app, ~/.local/bin/herdr-app and hc).
+packages:
+  - curl
+  - git
+  - libxcb          # herdr-app links against it
+  - libxkbcommon    # herdr-app links against it
+  - python          # secrets/secret-run and secret-hook in herdr-config
+  - rbw             # Bitwarden source of secret-run
+  - pinentry        # rbw unlock popup (pinentry-gtk)
+  - glab            # mr-list, ci and secret-run glab:// references
+  - github-cli      # ci and secret-run gh:// references
+
+conflicts: []
+
+post_install_hook: "scripts/herdr.sh"

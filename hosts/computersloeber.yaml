@@ -20,6 +20,7 @@ enabled_modules:
   - computer-sloeber
   - dotfiles              # Deploy dotfiles with stow symlinks
   - secrets               # Unlock and deploy encrypted secrets
+  - herdr                 # Herdr app + herdr-config (scripts/herdr.sh)
 
 # Host-specific packages
 packages: []

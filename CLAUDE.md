@@ -135,6 +135,10 @@ cat modules/computer-sloeber.yaml
 - `scripts/dotfiles-systemd.sh` - Enables systemd user services
   - Enables essential services (darkman, 1password, wallpaper)
   - Reloads systemd user daemon
+- `scripts/herdr.sh` - Installs Herdr for the user (module `herdr`, laptop and workstation)
+  - Runs the official installer (`releases.herdr.dev/app/install.sh`) when `~/.local/bin/herdr-app` is missing; Herdr updates itself after that
+  - Clones `stevendejongnl/herdr-config` into `~/.config/herdr-app`, or pulls it when it is a git repo already
+  - Links `~/.local/bin/secret-run` to the repo's `secrets/secret-run`
 - `scripts/chromium-web-store.sh` - Installs the managed policy for the Chromium Web Store extension
   - Copies `configs/chromium-web-store/chromium-web-store.json` to `/etc/chromium/policies/managed/`
   - Sets automatic updates on and a 60 minute check interval, for all profiles

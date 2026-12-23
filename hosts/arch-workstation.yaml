@@ -18,6 +18,7 @@ enabled_modules:
   - chromium-web-store   # managed policy: extension auto-update every hour
   - dotfiles
   - secrets
+  - herdr                # Herdr app + herdr-config (scripts/herdr.sh)
 
 # Module processing mode
 # parallel: Collect and install all modules at once (faster, default)
