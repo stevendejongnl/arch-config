@@ -1,0 +1,7 @@
+#!/bin/sh
+# tea is gone; gt is the Gitea CLI. Map the old git credential helper call, pass the rest to gt.
+if [ "$1" = "logins" ] && [ "$2" = "helper" ]; then
+  shift 2
+  exec gt auth git-credential "$@"
+fi
+exec gt "$@"

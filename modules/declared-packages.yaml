@@ -10,7 +10,7 @@ packages:
 - docker-compose
 - expect
 - firefox
-- gitea-cli
+- gitea-cli   # gt, and tea (dotfiles/.local/bin/tea wraps gt)
 - glab
 - gvfs-smb
 - hcloud
